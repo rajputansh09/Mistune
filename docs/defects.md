@@ -28,6 +28,7 @@ because of whitespace layout.
 | D10 | U+0000 (NUL) not replaced by U+FFFD (spec §2.3, security requirement) | `a\x00b` | `<p>a�b</p>` | raw NUL byte in output | n/a | Medium (security) | BB-EP-E12 (EP: invalid character class) |
 | D12 | Setext underline may mix `-` and `=` (regex `(=\|-){1,}`) | `foo\n--=` | `<p>foo\n--=</p>` | `<h1>foo</h1>` | n/a (rule in spec §4.3) | Low | BB-EP-H13 (EP, added after review) |
 | D13 | Autolink containing `]` inside link text cancels the outer link | `[a <http://x.y/]>](/u)` | `<a href="/u">a <a href="http://x.y/%5D">…</a></a>` | `[a <a …>…</a>](/u)` | cf. 526–528 | Low | WB-I19 (flagged by `validate_wb.py` as ENCODES-BUG in our own first version) |
+| D14 | Entity references without the closing `;` are decoded (HTML5 legacy entities); `util.unescape` is copied from `html.unescape` | `&notanentity;` | `<p>&amp;notanentity;</p>` | `<p>¬anentity;</p>` (also `&copyright;` → `©right;`) | n/a (spec §2.5: entity must end in `;`) | Low | LLM refined black-box, all 3 runs (LLM-BB `&notanentity;` case); missed by all 267 manual cases; still present in 3.4.0 |
 | D11 | Quadratic run time on unmatched `[`, `*`, `[a](` (algorithmic denial of service) | `"[" * 8000` | linear time (reference: 0.10 s) | 12.6 s; time ×4 when input ×2 | n/a | High (DoS on untrusted input) | BB-RF-07, BB-RF-08 (stress / fuzz) |
 
 ## D11 measurements

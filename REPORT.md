@@ -4,8 +4,8 @@ ECE 322 Software Testing and Maintenance · Fall 2026 · Final report ·
 Ansh Rajput (arajput3), Vaibhav Baswala (baswala), Aditya Nair (anair5),
 Muhammad Abdur Rab Siddiqui (msiddiq6), Ayaan Hafeez (mhafeez1)
 
-> **Draft.** Everything marked **[LLM]** is filled from the ChatGPT sessions
-> (protocol in §6). §9 must be completed by the team.
+> **Draft.** §6–§8 are filled from the LLM runs (`llm/RESULTS.md`). §9 and the
+> manual design-effort cells in §7 must be completed by the team.
 
 ## 1. Software under test
 
@@ -205,7 +205,7 @@ the same code and are not independent. Mills assumes seeded faults are as hard
 to find as real ones, but single-token mutants are simpler than defects such
 as D11.
 
-## 6. LLM-assisted test generation (ChatGPT)
+## 6. LLM-assisted test generation (OpenAI GPT-5.4 mini)
 
 **6.1 Prompts and how they were formed** (`llm/prompts/PROMPTS.md`). We used
 four prompts:
@@ -221,9 +221,20 @@ Budgets are 60 black-box and 40 white-box tests. *All four prompts end with the
 same output-format block*, so the only variable is the testing guidance, and
 the basic replies can be scored as well.
 
-The refined prompts were formed iteratively: **[LLM: describe drafts tried, what
-changed and why]**. The model and date of every session are logged in
-`llm/sessions/`.
+**How the prompts were formed.** The basic prompts follow Lab 5's barebone
+pattern. The refined prompts add Lab 5's structured elements: a role, the
+context (spec and configuration), the required technique and worked examples.
+A peer review of our first protocol added the shared format block, because a
+free-form basic reply could not be scored at all. To keep the comparison fair,
+the prompts were then frozen: they were **not tuned on pilot replies**.
+
+**How they were run.** We used the OpenAI API instead of the ChatGPT web app,
+so every run is a fresh, logged and repeatable request:
+- model `gpt-5.4-mini-2026-03-17` (a dated snapshot), default sampling;
+- one request per run, a single user message, no system prompt or history;
+- 4 prompts × 3 runs = 12 scored first replies (`scripts/run_llm_api.py`);
+- raw replies, API metadata (tokens, timing) and a session log per run in
+  `llm/sessions/`; total cost about $0.27 at list price, including follow-ups.
 
 **6.2 How validity was assessed.**
 - **Scored reply.** Every group is scored on the **first reply**. Only
@@ -239,40 +250,85 @@ changed and why]**. The model and date of every session are logged in
     passing test with non-conforming output is flagged **ENCODES-BUG**;
   - each test runs against 150 sampled mutants, and a test that kills none is
     flagged **WEAK**;
-  - two members independently review failing and sampled passing tests as
-    VALID, TAUTOLOGICAL or INVALID, and the agreement rate is reported.
+  - two independent reviewers judge all failing tests and 5 random passing
+    tests per run (147 tests) as VALID, TAUTOLOGICAL or INVALID. The
+    reviewers were AI models: Claude Opus 5.5 and GPT-6.2 Sol, each blind to
+    the other's labels. Agreement was 145/147 (98.6%, Cohen's κ ≈ 0.96); the
+    two disagreements were resolved against the code
+    (`results/llm_*_wb_review.csv`).
 - **Check on our own tests.** We first ran the white-box check on our 49
   manual helper and inline tests. It flagged 2 as ENCODES-BUG: one became
   defect D13, the other is documented Mistune behaviour (M5). It flagged 7 as
   zero-kill, all of which test `util.py` or a constructor that the mutant
   sample does not touch.
 
-**6.3 Results [LLM].** First replies; mean ± spread over 3 runs.
+**6.3 Results.** First replies, three runs each (run1, run2, run3).
 
 | Measure | P1 basic BB | P2 refined BB | P3 basic WB | P4 refined WB |
 |---|---|---|---|---|
-| Cases delivered / requested | /60 | /60 | /40 | /40 |
-| Runnable without edits (number of edits) | | | | |
-| Black-box: valid / hallucinated / both wrong / defect found | | | — | — |
-| White-box: pass / ENCODES-BUG / WEAK / reviewed INVALID | — | — | | |
-| Statement % / branch % | | | | |
-| Mutation score % (hangs) | | | | |
-| Defects found (IDs) | | | | |
-| Coverage redundancy % | | | | |
-| Effort (minutes, prompting + edits) | | | | |
-| Jaccard overlap of inputs across runs | | | | |
+| Cases delivered / requested | 60, 60, 60 / 60 | 60, 60, 60 / 60 | 40, 40, 40 / 40 | 40, 40, 39 / 40 |
+| Runnable without edits (edits) | 3/3 (0) | 3/3 (0) | 3/3 (0) | 3/3 (0) |
+| BB: valid / hallucinated / both wrong / defect found | 53/7/0/1, 52/8/0/0, 40/20/0/0 | 54/6/0/1, 51/9/0/1, 56/4/0/1 | — | — |
+| BB invalid that are format-only (correct HTML, wrong layout) | 5, 1, 17 | 1, 2, 1 | — | — |
+| WB: pass / ENCODES-BUG / WEAK passing / reviewed INVALID | — | — | 30/0/5/10, 26/0/4/14, 22/0/3/18 | 14/0/1/26, 21/0/2/20, 27/0/0/30 |
+| Statement % / branch % | 80.3/60.6, 80.4/60.8, 82.0/63.1 | 74.4/54.8, 74.0/54.5, 74.3/56.0 | 39.6/18.6, 39.9/18.6, 40.2/19.6 | 39.9/19.1, 40.0/19.3, 40.0/19.6 |
+| Mutation score % (hangs) | 52.0 (13), 55.6 (11), 33.0 (2) | 46.9 (11), 48.0 (14), 48.0 (13) | 19.7 (3), 17.2 (3), 17.2 (3) | 8.8 (1), 13.6 (4), 17.4 (4) |
+| Defects exposed | D4 (run1) | **D14** (all runs) | D5 (runs 2, 3) | — |
+| Coverage redundancy % | 58.3, 58.3, 55.0 | 55.0, 60.0, 53.3 | 65.0, 62.5, 50.0 | 55.0, 55.0, 66.7 |
+| Effort | ≈ 12 s of API time per run; 0 edits; validation automated, review as in §6.2 | same | same | same |
+| Jaccard overlap of inputs across runs | 0.08–0.11 (3 inputs in all runs) | 0.25–0.27 (18 inputs in all runs) | — | — |
 
-**6.4 Discussion [LLM].** Answer each question with evidence from the table:
-- **Relevance of prompts:** did adding the technique, spec and examples raise
-  validity, coverage and mutation score? Were the BVA pairs real (6/7, 3/4,
-  9/10 digits)?
-- **Quality:** where were the hallucinations? Emphasis and nested links are
-  likely. Did expected values copy Mistune instead of the spec?
-- **Consecutive replies**, reported separately from the score: how many
-  rejected values did F2 fix, and how many new errors did it introduce?
-- **Repeatability:** Jaccard overlap and the spread of the scores across the
-  3 runs.
-- **Complementarity:** unique mutant kills versus the manual groups.
+Refined-WB run 3 used parametrised tests, so its 39 functions expand to 57
+executed cases. *WEAK passing* counts passing tests that kill none of the 150
+sampled mutants. *Reviewed INVALID* counts failing tests the reviewers judged
+wrong, plus passing tests that pass only by coincidence.
+
+**6.4 Discussion.**
+- **Relevance of prompts.** The refined prompt mainly improved *format
+  compliance and focus*, not correctness. Most of the basic prompt's invalid
+  cases are format-only (5, 1 and 17 per run). Counting only semantically wrong
+  HTML, the two are about equal (basic 2/7/3, refined 5/7/3). The refined runs
+  used real boundary pairs (BVA in 13, 20 and 27 cases per run) and stayed in
+  scope. The basic runs invented their own labels and tested plugin syntax
+  outside our configuration (tables, strikethrough, task lists). The basic
+  prompt still reached *more* coverage and mutation score (≈80% vs 74%
+  statement), because it ranged over more syntax, such as code blocks and raw
+  HTML.
+- **Quality of the results.**
+  - **Black-box.** Only 2 of the 27 semantically wrong values involved emphasis,
+    where we expected most. The basic prompt's errors mostly assumed
+    GitHub-flavoured Markdown, which our CommonMark configuration does not
+    enable: tables, strikethrough, task lists and bare-URL autolinks. The
+    refined prompt's errors were spec edge cases: list indentation and nesting
+    (5), empty links, entities, whitespace-only input and setext underlines.
+  - **New defect, D14.** All three refined runs tried `&notanentity;`. Mistune
+    renders `¬anentity;`; CommonMark requires the literal `&amp;notanentity;`.
+    Mistune decodes HTML5 legacy entities that have no `;` (`util.unescape` is
+    copied from `html.unescape`), so `&copyright;` → `©right;`. Our 267 manual
+    cases missed it, and it is still present in Mistune 3.4.0.
+  - **White-box.** The model never copied Mistune's output: there were no
+    TAUTOLOGICAL tests and no ENCODES-BUG flags. But only 2 of 117 failures
+    were real defects (both D5). 59 of the 115 invalid failures called a helper
+    from the wrong position, because the snippet has no docstring saying that
+    `pos` points just *after* `[` or `(`. Refined replies also wrapped inline
+    tokens in a non-existent `paragraph` token (13 tests). P4's instruction to
+    derive values from the spec removed copying, but it produced more failing
+    tests: fewer usable tests and a lower mutation score.
+- **Consecutive replies** (run1 of each group, scored separately).
+  - **F1, gaps:** we named the functions or lines never executed. This raised
+    the black-box mutation score to 58.4% (basic) and 57.6% (refined), level
+    with the manual 58.6%.
+  - **F2, corrections, black-box:** shown the reference output, the model fixed
+    every rejected case (7/7, 6/6), but it introduced 4 and 3 new invalid cases.
+  - **F2, corrections, white-box:** shown only the reviewers' reason, the
+    refined run left 16 of 26 flagged tests wrong.
+  - **Broken output:** one F2 reply was not runnable (a stray `}`).
+- **Repeatability.** Refined outputs were far more consistent: 25–27% input
+  overlap against 8–11%, and mutation scores of 46.9–48.0% against 33.0–55.6%.
+  Repeating a prompt is therefore part of the measurement, not a formality.
+- **Complementarity.** The LLM groups killed 9 mutants no manual suite killed
+  (union 722 → 731 of 818) and found D14. They matched no manual suite on its
+  own.
 
 ## 7. Comparative evaluation (equal budgets)
 
@@ -284,12 +340,12 @@ rest of the manual suite is reported in §5 but is not part of this comparison.
 
 | Criterion | Manual BB (63) | LLM BB basic | LLM BB refined | Manual WB (49) | LLM WB basic | LLM WB refined |
 |---|---|---|---|---|---|---|
-| Statement / branch % | 80.7 / 62.3 | | | 60.4 / 44.2 | | |
-| Branch % per case | 0.99 | | | 0.90 | | |
-| Mutation score %, all 818 mutants (hangs) | 58.6 (14) | | | 39.4 (5) | | |
-| Oracle validity | 63/63 | | | 2 ENCODES-BUG (fixed) | | |
-| Defects found | D10, D12 | | | D13 | | |
-| Design effort (hours) | [team] | | | [team] | | |
+| Statement / branch % | 80.7 / 62.3 | 80.3–82.0 / 60.6–63.1 | 74.0–74.4 / 54.5–56.0 | 60.4 / 44.2 | 39.6–40.2 / 18.6–19.6 | 39.9–40.0 / 19.1–19.6 |
+| Branch % per case | 0.99 | 1.01–1.05 | 0.91–0.93 | 0.90 | 0.47–0.49 | 0.34–0.48 |
+| Mutation score %, all 818 mutants (hangs) | 58.6 (14) | 33.0–55.6 | 46.9–48.0 | 39.4 (5) | 17.2–19.7 | 8.8–17.4 |
+| Oracle validity | 63/63 | 40–53/60 | 51–56/60 | 2 ENCODES-BUG (fixed) | 0 ENCODES-BUG; 40 of 42 failures INVALID (2 = D5) | 0 ENCODES-BUG; all 75 failures INVALID |
+| Defects found | D10, D12 | D4 | D14 (new) | D13 | D5 | — |
+| Design effort (hours) | [team] | < 0.1 generation + review | < 0.1 generation + review | [team] | < 0.1 generation + review | < 0.1 generation + review |
 
 ## 8. Conclusions
 
@@ -305,7 +361,12 @@ rest of the manual suite is reported in §5 but is not part of this comparison.
    the strongest fault detectors by mutation score.
 4. **Robustness testing found the most severe issue,** D11, a quadratic-time
    denial of service. Functional techniques could not have found it.
-5. **[LLM conclusions.]**
+5. **An LLM is a useful scout, not a replacement.** Cheap and fast, the LLM
+   groups added 9 mutant kills and one new defect (D14). They never matched the
+   equal-budget manual suites, especially on white-box tests (≤20% vs 39.4%
+   mutation score). Refinement improved format, focus and repeatability more
+   than correctness. Follow-ups fixed errors only when given the answer. Every
+   LLM result we trust passed an independent oracle or a two-reviewer check.
 
 **Limitations.** Mutation results rest on the competent-programmer and coupling
 hypotheses, and equivalent mutants deflate the scores. Timings come from one

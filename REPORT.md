@@ -4,9 +4,6 @@ ECE 322 Software Testing and Maintenance · Fall 2026 · Final report ·
 Ansh Rajput (arajput3), Vaibhav Baswala (baswala), Aditya Nair (anair5),
 Muhammad Abdur Rab Siddiqui (msiddiq6), Ayaan Hafeez (mhafeez1)
 
-> **Draft.** §6–§8 are filled from the LLM runs (`llm/RESULTS.md`). §9 and the
-> manual design-effort cells in §7 must be completed by the team.
-
 ## 1. Software under test
 
 Mistune is a pure-Python Markdown-to-HTML converter, about 2,200 lines of core
@@ -93,11 +90,11 @@ Every mutant is run against every group.
 
 ## 4. Test cases
 
-The table below is the complete test-case list in compact form. Each row is a
-family of cases. Every failed case is listed individually in §5.2. The
-one-row-per-case table (270 rows, with input, expected, actual and result) is
-in the repository (`docs/test_case_tables.md`); its inclusion as an appendix
-depends on the instructor's answer.
+The table indexes all 270 manual cases by family and gives the outcome counts.
+§5.2 lists all failed cases. The
+[repository supplement](https://github.com/rajputansh09/Mistune/blob/main/docs/test_case_tables.md)
+has one row per case; for rows without separate input or expected-value fields,
+the setup and assertions are in the test source.
 
 | IDs | Technique | # | What varies (inputs / conditions) | Result |
 |---|---|---|---|---|
@@ -111,13 +108,13 @@ depends on the instructor's answer.
 | BB-SY-P01–P12 | Production coverage | 12 | link productions P1–P7 (empty, angle, bare, nested parentheses, 3 title forms, whitespace, inline text); fences P8–P11 | 10 P, 2 F |
 | BB-SY-D01–D11 | Delimiter errors | 11 | missing, wrong, extra, escaped, nested or paired delimiters; unbalanced `(`; fence length and character mismatch | 8 P, 3 F |
 | BB-SY-F01–F04 | Field-value errors | 4 | space in destination, unterminated title, newline in `<…>`, backtick in info string | 4 P |
-| BB-PW-01–24 + check | Pairwise | 25 | container × inline element × position × block type | 25 P |
-| BB-RF-01–08 + 1 | Fuzz, profile, stress | 9 | random strings, XSS payloads, harmful schemes, operational profile, differential, deep nesting, 4000 `[`, scaling; normaliser sanity check | 7 P, 2 F |
+| BB-PW-01–24; all-pairs check | Pairwise | 25 | container × inline element × position × block type | 25 P |
+| BB-RF-01–08; normaliser check | Fuzz, profile, stress | 9 | random strings, XSS payloads, harmful schemes, operational profile, differential, deep nesting, unmatched brackets, scaling; normaliser idempotence | 7 P, 2 F |
 | BB-MS-01–10 | Mistune-specific | 10 | escape mode, harmful-URL filter, `data:` images, nesting limit 6/7, hard_wrap, plugin, AST, `%3A` scheme | 10 P |
 | WB-H01–H19, U01–U06 | Branch, path, loop, def-use | 25 | `parse_link_text` (6 basis paths), label (500/501 characters), href (B1–B5), title, `parse_link`, util functions | 25 P |
 | WB-I01–I24 | Branch | 24 | emphasis D1–D6, code span D1–D3, link D1–D11, inline HTML, auto e-mail, hard_wrap, escapes | 23 P, 1 F |
-| WB-B01–B21 (+R1–R7) | Branch | 30 | fences, ATX/setext, link definitions, block quotes, HTML rules 1–7, depth limit | 30 P |
-| WB-L01–L08 (+5), WB-R01–R03 (+7) | Branch | 21 | list bullets, continue width, clamp, loose/tight, depth; `safe_url` outcomes; renderer escaping | 21 P |
+| WB-B01–B21 (10 variants of B18) | Branch | 30 | fences, ATX/setext, link definitions, block quotes, HTML rules 1–7, depth limit | 30 P |
+| WB-L01–L08 (5 variants of L01), WB-R01–R03 (7 variants of R01) | Branch | 21 | list bullets, continue width, clamp, loose/tight, depth; `safe_url` outcomes; renderer escaping | 21 P |
 | TD-01–06, BU-01–04, BB-01–04 | Integration | 14 | stubs replaced level by level; drivers bottom-up; big-bang documents | 14 P |
 
 ## 5. Outcomes
@@ -275,7 +272,7 @@ so every run is a fresh, logged and repeatable request:
 | Mutation score % (hangs) | 52.0 (13), 55.6 (11), 33.0 (2) | 46.9 (11), 48.0 (14), 48.0 (13) | 19.7 (3), 17.2 (3), 17.2 (3) | 8.8 (1), 13.6 (4), 17.4 (4) |
 | Defects exposed | D4 (run1) | **D14** (all runs) | D5 (runs 2, 3) | — |
 | Coverage redundancy % | 58.3, 58.3, 55.0 | 55.0, 60.0, 53.3 | 65.0, 62.5, 50.0 | 55.0, 55.0, 66.7 |
-| Effort | ≈ 12 s of API time per run; 0 edits; validation automated, review as in §6.2 | same | same | same |
+| API wall-clock time per run (mean) | 12.7 s | 10.4 s | 8.0 s | 11.9 s |
 | Jaccard overlap of inputs across runs | 0.08–0.11 (3 inputs in all runs) | 0.25–0.27 (18 inputs in all runs) | — | — |
 
 Refined-WB run 3 used parametrised tests, so its 39 functions expand to 57
@@ -291,9 +288,9 @@ wrong, plus passing tests that pass only by coincidence.
   used real boundary pairs (BVA in 13, 20 and 27 cases per run) and stayed in
   scope. The basic runs invented their own labels and tested plugin syntax
   outside our configuration (tables, strikethrough, task lists). The basic
-  prompt still reached *more* coverage and mutation score (≈80% vs 74%
-  statement), because it ranged over more syntax, such as code blocks and raw
-  HTML.
+  prompt covered more code (≈80% vs 74% statement) and reached a higher peak
+  mutation score (55.6% vs 48.0%). It ranged over more syntax, such as code
+  blocks and raw HTML, but its mutation scores varied more across runs.
 - **Quality of the results.**
   - **Black-box.** Only 2 of the 27 semantically wrong values involved emphasis,
     where we expected most. The basic prompt's errors mostly assumed
@@ -306,18 +303,18 @@ wrong, plus passing tests that pass only by coincidence.
     Mistune decodes HTML5 legacy entities that have no `;` (`util.unescape` is
     copied from `html.unescape`), so `&copyright;` → `©right;`. Our 267 manual
     cases missed it, and it is still present in Mistune 3.4.0.
-  - **White-box.** The model never copied Mistune's output: there were no
-    TAUTOLOGICAL tests and no ENCODES-BUG flags. But only 2 of 117 failures
+  - **White-box.** The checks found no TAUTOLOGICAL tests or ENCODES-BUG flags.
+    Only 2 of 117 failures
     were real defects (both D5). 59 of the 115 invalid failures called a helper
     from the wrong position, because the snippet has no docstring saying that
     `pos` points just *after* `[` or `(`. Refined replies also wrapped inline
-    tokens in a non-existent `paragraph` token (13 tests). P4's instruction to
-    derive values from the spec removed copying, but it produced more failing
-    tests: fewer usable tests and a lower mutation score.
+    tokens in a non-existent `paragraph` token (13 tests). P4 explicitly asked
+    for spec-derived expectations; it still produced more failing tests and
+    lower mutation scores overall.
 - **Consecutive replies** (run1 of each group, scored separately).
-  - **F1, gaps:** we named the functions or lines never executed. This raised
-    the black-box mutation score to 58.4% (basic) and 57.6% (refined), level
-    with the manual 58.6%.
+  - **F1, gaps:** we named the functions or lines never executed. After both
+    F1 and F2, the black-box mutation scores were 58.4% (basic) and 57.6%
+    (refined), close to the manual 58.6%.
   - **F2, corrections, black-box:** shown the reference output, the model fixed
     every rejected case (7/7, 6/6), but it introduced 4 and 3 new invalid cases.
   - **F2, corrections, white-box:** shown only the reviewers' reason, the
@@ -330,29 +327,32 @@ wrong, plus passing tests that pass only by coincidence.
   (union 722 → 731 of 818) and found D14. They matched no manual suite on its
   own.
 
-## 7. Comparative evaluation (equal budgets)
+## 7. Comparative evaluation (comparable budgets)
 
 The manual suite has 267 cases in total, far more than the 90–120 planned in
-the proposal. The proposal's comparable-budget comparison is therefore made
-only between matched pairs: **63 manual EP/BVA cases vs 60 LLM black-box cases**,
-and **49 manual helper and inline unit tests vs 40 LLM white-box tests**. The
-rest of the manual suite is reported in §5 but is not part of this comparison.
+the proposal. The closest comparisons are **63 manual EP/BVA cases vs 60 LLM
+black-box cases**, and **49 manual helper and inline unit tests vs a target of
+40 LLM white-box tests**. The last refined white-box run executed 57 cases after
+parametrisation (§6.3). The table uses first replies and excludes the other
+manual suites.
 
 | Criterion | Manual BB (63) | LLM BB basic | LLM BB refined | Manual WB (49) | LLM WB basic | LLM WB refined |
 |---|---|---|---|---|---|---|
 | Statement / branch % | 80.7 / 62.3 | 80.3–82.0 / 60.6–63.1 | 74.0–74.4 / 54.5–56.0 | 60.4 / 44.2 | 39.6–40.2 / 18.6–19.6 | 39.9–40.0 / 19.1–19.6 |
 | Branch % per case | 0.99 | 1.01–1.05 | 0.91–0.93 | 0.90 | 0.47–0.49 | 0.34–0.48 |
-| Mutation score %, all 818 mutants (hangs) | 58.6 (14) | 33.0–55.6 | 46.9–48.0 | 39.4 (5) | 17.2–19.7 | 8.8–17.4 |
+| Mutation score %, all 818 mutants (hangs) | 58.6 (14) | 33.0–55.6 (2–13) | 46.9–48.0 (11–14) | 39.4 (5) | 17.2–19.7 (3) | 8.8–17.4 (1–4) |
 | Oracle validity | 63/63 | 40–53/60 | 51–56/60 | 2 ENCODES-BUG (fixed) | 0 ENCODES-BUG; 40 of 42 failures INVALID (2 = D5) | 0 ENCODES-BUG; all 75 failures INVALID |
 | Defects found | D10, D12 | D4 | D14 (new) | D13 | D5 | — |
-| Design effort (hours) | [team] | < 0.1 generation + review | < 0.1 generation + review | [team] | < 0.1 generation + review | < 0.1 generation + review |
+| Design effort | Hours not recorded | 12.7 s API per run | 10.4 s API per run | Hours not recorded | 8.0 s API per run | 11.9 s API per run |
+
+API times measure generation only. Prompt preparation, validation and review
+were not timed, so total effort cannot be compared.
 
 ## 8. Conclusions
 
 1. **Specification-based black-box techniques found the defects.** Decision
    tables and syntax-driven testing found 7 of the 11 defects found by designed
-   tests. Pairwise and operational-profile testing found none, which fits
-   Mistune's 91% conformance on ordinary documents.
+   tests. Pairwise and operational-profile testing found none in their samples.
 2. **Coverage is necessary, not sufficient.** Black-box tests reached 93%
    statement coverage with high coverage-redundancy, and every defect lies on
    covered code.
@@ -360,13 +360,14 @@ rest of the manual suite is reported in §5 but is not part of this comparison.
    D13 until the reference-backed check caught it. White-box tests are still
    the strongest fault detectors by mutation score.
 4. **Robustness testing found the most severe issue,** D11, a quadratic-time
-   denial of service. Functional techniques could not have found it.
+   denial of service. Functional assertions alone did not reveal the slowdown.
 5. **An LLM is a useful scout, not a replacement.** Cheap and fast, the LLM
-   groups added 9 mutant kills and one new defect (D14). They never matched the
-   equal-budget manual suites, especially on white-box tests (≤20% vs 39.4%
-   mutation score). Refinement improved format, focus and repeatability more
-   than correctness. Follow-ups fixed errors only when given the answer. Every
-   LLM result we trust passed an independent oracle or a two-reviewer check.
+   groups added 9 mutant kills and one new defect (D14). Their first replies
+   scored below the comparable manual suites on mutation testing, especially on
+   white-box tests (≤20% vs 39.4%). Refinement improved format, focus and
+   repeatability more than correctness. Follow-ups fixed all flagged black-box
+   expectations when shown the reference output, but fixed fewer white-box tests
+   when given the reasons alone.
 
 **Limitations.** Mutation results rest on the competent-programmer and coupling
 hypotheses, and equivalent mutants deflate the scores. Timings come from one
@@ -374,15 +375,13 @@ machine. Only one configuration was tested.
 
 ## 9. Responsibilities and contributions
 
-**[Team: one row per member with concrete tasks; required by the brief.]**
-
-| Member | Contributions |
+| Member | Contributions documented in the project record |
 |---|---|
-| Ansh Rajput | |
-| Vaibhav Baswala | |
-| Aditya Nair | |
-| Muhammad Abdur Rab Siddiqui | |
-| Ayaan Hafeez | |
+| Ansh Rajput | Built the manual test suites and AST mutation runner; documented the test design and defects; revised the protocol and report after peer review. |
+| Vaibhav Baswala | Individual contributions not recorded. |
+| Aditya Nair | Individual contributions not recorded. |
+| Muhammad Abdur Rab Siddiqui | Individual contributions not recorded. |
+| Ayaan Hafeez | Ran and logged the LLM experiments and follow-ups; fixed the scoring harness; coordinated the white-box validity review and wrote up the LLM results. |
 
 ## References
 

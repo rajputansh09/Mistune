@@ -373,16 +373,6 @@ were not timed, so total effort cannot be compared.
 hypotheses, and equivalent mutants deflate the scores. Timings come from one
 machine. Only one configuration was tested.
 
-## 9. Responsibilities and contributions
-
-| Member | Contributions documented in the project record |
-|---|---|
-| Ansh Rajput | Built the manual test suites and AST mutation runner; documented the test design and defects; revised the protocol and report after peer review. |
-| Vaibhav Baswala | Individual contributions not recorded. |
-| Aditya Nair | Individual contributions not recorded. |
-| Muhammad Abdur Rab Siddiqui | Individual contributions not recorded. |
-| Ayaan Hafeez | Ran and logged the LLM experiments and follow-ups; fixed the scoring harness; coordinated the white-box validity review and wrote up the LLM results. |
-
 ## References
 
 1. CommonMark Spec 0.31.2, https://spec.commonmark.org/0.31.2/ · Mistune 3.1.4,

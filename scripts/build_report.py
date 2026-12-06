@@ -1,14 +1,13 @@
-"""Render REPORT.md to REPORT.pdf (print layout) and report the page count.
-Uses markdown-it-py for HTML and headless Chrome for PDF.
-Usage: python scripts/build_report.py [chrome_path]"""
+"""Render REPORT.md to REPORT.pdf using markdown-it-py and a headless browser."""
+import argparse
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
-from markdown_it import MarkdownIt
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHROME = sys.argv[1] if len(sys.argv) > 1 else "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+ROOT = Path(__file__).resolve().parent.parent
 CSS = """
 @page { size: Letter; margin: 2cm 2cm; }
 body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.25; }
@@ -20,24 +19,81 @@ th, td { border: 0.5pt solid #777; padding: 1.5pt 3pt; vertical-align: top; text
 th { background: #eee; } code { font-family: Menlo, Consolas, monospace; font-size: 8pt; }
 pre { font-size: 8pt; margin: 3pt 0; } blockquote { margin: 3pt 0; padding-left: 8pt; border-left: 2pt solid #999; }
 """
-md = MarkdownIt("commonmark").enable("table")
-body = md.render(open(os.path.join(ROOT, "REPORT.md")).read())
-html_path = os.path.join(ROOT, "results", "REPORT.html")
-with open(html_path, "w") as f:
-    f.write(f"<!doctype html><meta charset='utf-8'><title>ECE 322 Report</title><style>{CSS}</style>{body}")
-pdf = os.path.join(ROOT, "REPORT.pdf")
-if os.path.exists(pdf):
-    os.remove(pdf)
-import pathlib
-import tempfile
 
-r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--user-data-dir={tempfile.mkdtemp()}", f"--print-to-pdf={pdf}",
-                    pathlib.Path(html_path).as_uri()], capture_output=True, text=True)
-if not os.path.exists(pdf):
-    sys.exit(r.stderr[-2000:])
-try:
-    import pypdf
-    print("pages:", len(pypdf.PdfReader(pdf).pages))
-except ImportError:
-    print("written", pdf, "(install pypdf to count pages)")
+
+def find_browser():
+    candidates = ["chrome", "google-chrome", "chromium", "chromium-browser", "msedge", "microsoft-edge"]
+    if sys.platform == "win32":
+        for browser in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"):
+            candidates.extend(
+                str(Path(os.environ[folder]) / browser)
+                for folder in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
+                if os.environ.get(folder)
+            )
+    elif sys.platform == "darwin":
+        candidates.append("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+    for candidate in candidates:
+        browser = shutil.which(candidate)
+        if browser:
+            return browser
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("chrome_path", nargs="?", help="path to Chrome, Chromium, or Edge")
+    args = parser.parse_args()
+    if args.chrome_path:
+        browser = shutil.which(args.chrome_path)
+        if not browser:
+            parser.error(f"could not find the browser executable: {args.chrome_path}")
+    else:
+        browser = find_browser()
+        if not browser:
+            parser.error("could not find Chrome, Chromium, or Edge. Pass the browser executable path.")
+
+    try:
+        from markdown_it import MarkdownIt
+    except ImportError:
+        sys.exit(f'Markdown renderer unavailable. Run "{sys.executable}" -m pip install markdown-it-py.')
+
+    report = ROOT / "REPORT.md"
+    html_path = ROOT / "results" / "REPORT.html"
+    pdf_path = ROOT / "REPORT.pdf"
+
+    try:
+        body = MarkdownIt("commonmark").enable("table").render(report.read_text(encoding="utf-8"))
+        html_path.parent.mkdir(exist_ok=True)
+        html_path.write_text(
+            f"<!doctype html><meta charset='utf-8'><title>ECE 322 Report</title><style>{CSS}</style>{body}",
+            encoding="utf-8",
+        )
+
+        with TemporaryDirectory(dir=ROOT, ignore_cleanup_errors=True) as temp_dir:
+            temp_pdf = Path(temp_dir) / "REPORT.pdf"
+            result = subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                 f"--user-data-dir={Path(temp_dir) / 'profile'}", f"--print-to-pdf={temp_pdf}",
+                 html_path.as_uri()],
+                capture_output=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+            if result.returncode or not temp_pdf.is_file() or not temp_pdf.stat().st_size:
+                details = result.stderr.strip()[-2000:]
+                sys.exit(f"Browser could not create the PDF (exit code {result.returncode}).\n{details}".rstrip())
+            temp_pdf.replace(pdf_path)
+    except subprocess.TimeoutExpired:
+        sys.exit("Browser timed out while creating the PDF.")
+    except (OSError, UnicodeError) as error:
+        sys.exit(f"Could not build the report: {error}")
+
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        print(f"Written {pdf_path} (install pypdf to count pages)")
+    else:
+        print(f"Written {pdf_path} ({len(PdfReader(pdf_path).pages)} pages)")
+
+
+if __name__ == "__main__":
+    main()
